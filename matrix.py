@@ -34,7 +34,7 @@ def reduceRowEchelon(m,fracMode=True,postPivot=False):
         if lead==k: break
     if postPivot: i=0;m=[m[(i:=i+1)-1] if m[i][j] else [0]*k for j in range(n)]
     return m
-dim=rank=lambda m: r.index(z) if (z:=[0]*k) in (r:=reduceRowEchelon(m)) else len(m)
+dim=rank=lambda m: r.index(z) if (z:=[0]*len(m[0])) in (r:=reduceRowEchelon(m)) else len(m)
 
 augment=lambda m: tarmap(lambda y,r: r+(0,)*y+(1,)+(0,)*(len(m)+~y),enumerate(m))
 deaugment=lambda a: (tap(lambda r: r[:len(r)>>1],a),tap(lambda r: r[len(r)>>1:],a))
@@ -85,12 +85,13 @@ ludet=lambda m: prod(starmap(lambda i,r: r[i],enumerate(lu(m)[2])))
 
 condense=lambda m: tap(lambda y: tap(lambda x: m[y][x]*m[y+1][x+1]-m[y][x+1]*m[y+1][x],range(len(m)-1)),range(len(m)-1))
 wondet=lambda m: stuncxp((lambda a,b: (b,tap(lambda br,ar: tap(int.__floordiv__,br,ar[1:-1]),condense(b),a[1:-1]))) if all(chap(maph(lambda a: type(a)==int),m)) else (lambda a,b: (b,tap(lambda br,ar: tap(frac,br,ar[1:-1]),condense(b),a[1:-1]))),len(m)-2)((m,condense(m)))[1][0][0] #Lewis Carroll's algorithm #you see like Alice in wondetland ahaha
-#warning do not use this on account of possibility of division by 0
+#warning: do not use this on account of possibility of division by 0
 
 det=lambda m: adjdet(m) if all(map(compose(maph(lambda n: type(n)==int),all),m)) else ludet(m) #product of eigenvalues
 trace=lambda m: smp(lambda i: m[i][i],range(len(m))) #sum of eigenvalues
 #testing
 if __name__=='__main__':
+    from perms import permutation,permutations
     factdet=lambda m: smp(lambda p: (-1)**permutation(p).parity()*prod(map(lambda i: m[i][p[i]],range(len(m)))),permutations(range(len(m)))) #O(n!)
     from time import time
     v=8;trit=[];adt=[];ldt=[];wdt=[]

@@ -36,37 +36,57 @@ bell=cache(lambda n: int(not n) or smp(lambda k: comb(n-1,k)*bell(k),range(n)))
 #touchard=lambda n: polynomial(Y(lambda f: lambda k,p,o: o if k>n else f(k+1,(md:=Y(lambda f: lambda p,d: (p[0],d) if len(p)==1 else f((p[1]+k*p[0],)+p[2:],d+(p[0],)))(p,()))[1],o+(md[0],)))(1,(1,)+(0,)*(n-1),(0,))) #beats out the one that computes all the subset numbers separately for n>(about 512); from https://scholars.iwu.edu/ws/portalfiles/portal/39727279/fulltext.pdf
 touchard=lambda n: polynomial(rtouchard(n))
 
-
-def rtouchard(n,r=0,inp=None): #as submitted in https://github.com/sympy/sympy/pull/30372
+def rtouchard(n,r=0,kLo=None,kHi=None,inp=None):
   '''actually slightly more powerful than its name suggests
   n is the degree of the input polynomial
   r makes it generate r-subset numbers
+  rtouchard(n,r,kLo,kHi) = rtouchard(n,r)[kLo:kHi+1]
   inp lets it change-of-basis arbitrary polynomials into polychooses
   '''
-  if n<r: return [0]*(n+1)
-  # initially, tree[k] = x-k; at each height, tree[boundary(j)-1] is the product of the x-k's for k in [boundary(j-1)..boundary(j))
-  n-=r-1
-  L=n.bit_length()
+  if kLo==None: kLo=r
+  if kHi==None: kHi=n
+  if kLo>kHi: return []
+  if kHi<r: return [0]*(kHi-kLo+1)
 
-  tree=[(-r-k,1) for k in range(n)]
+  # recenter at kLo; one extra leaf is needed unless kHi==n
+  lo=max(kLo,r)
+  hi=min(kHi,n)
+  if hi<lo: return [0]*(kHi-kLo+1)
+
+  n-=r-1
+  s=lo-r
+  m=hi-r+1+(hi<n)
+  L=m.bit_length()
+
+  tree=[(-r-s-k,1) for k in range(m)]
 
   mul=lambda a,b: [sum(a[j]*b[i-j] for j in range(max(i+1-len(b),0),min(i+1,len(a)))) for i in range(len(a)+len(b)-1)]
   for d in range(L - 1, 0, -1):
     for j in range(1,1<<d):
-      if (j-1)*n>>d < (m:=(2*j-1)*n>>d+1) < (b:=j*n>>d): tree[b-1]=mul(tree[b-1],tree[m-1])
+      if (j-1)*m>>d < (q:=(2*j-1)*m>>d+1) < (b:=j*m>>d):
+        tree[b-1]=mul(tree[b-1],tree[q-1])
 
-  # root occupies tree[0]
+  # root occupies tree[-1]
+  if inp!=None: assert len(inp)==n
   tree[-1]=[0]*(n-1)+[1] if inp==None else list(inp)
 
   def divmod(p,q):
     _divmod=lambda r,p: (r,p) if len(p)<len(q) else _divmod([p[-1]]+r,p[:-len(q)]+[a-p[-1]*b for a,b in zip(p[-len(q):-1],q[:-1])])
     return _divmod([],p)
-  # split forwards through each branch
+
+  def prod(a,b):
+    if b-a==1: return (-r-a,1)
+    m=(a+b)//2
+    return mul(prod(a,m),prod(m,b))
+  if s: tree[-1]=divmod(tree[-1],prod(0,s))[0]
+
+  # split forwards through the recentered tree
   for d in range(L):
     for j in range(1<<d,0,-1):
-      if (j-1)*n>>d < (m:=(2*j-1)*n>>d+1) < (b:=j*n>>d): tree[b-1],tree[m-1] = divmod(tree[b-1],tree[m-1])
+      if (j-1)*m>>d < (q:=(2*j-1)*m>>d+1) < (b:=j*m>>d):
+        tree[b-1],tree[q-1] = divmod(tree[b-1],tree[q-1])
 
-  return polynomial([0]*r+[tree[k][0] for k in range(n)]) #going to have to add support for polynomials with negative valx to properly manifest this prog for negative r
+  return polynomial([0]*max(r-kLo,0)+[tree[k][0] for k in range(hi-lo+1)]+[0]*max(kHi-n,0))
 
 subbell=lambda n: smp(lambda k: choose(~k,~n)*bell(k),range(n+1))
 #Bell polynomials; copying SymPy for now
@@ -431,3 +451,22 @@ generaliseds=lambda m,val,mult,vec=None: tap(expumulate(lambda v: mat(tap(lambda
 #eigenvectors=lambda A,eigenvalues: tap(lambda k: tap(lambda i: prod(map(values[i].__sub__,eigenvalues(tap(lambda t: t[:k]+t[k+1:],A[:k]+A[k+1:]))))/prod(map(values[i].__sub__,values[:i]+values[i+1:])),range(len(A))),range(len(A))) #very elegant form from https://terrytao.wordpress.com/2019/08/13/eigenvectors-from-eigenvalues (however only supporting Hermitians)
 
 A076626=lambda n: (1,0,-1,0)[n-k&3]*(choose((n+k>>1)-1,k)+frac(choose((n+k>>1)-2,k-2),4) if 1 else frac(n*(n-2)+k,(n+k-2)*(n+k))*choose(n+k>>1,k))*2**k
+
+A285824help=lambda n,i,p: smp(lambda j: comb(n,*j*(i,),n-i*j)//fact(j)**2*A285824help(n-i*j,i-1,p+j)*x**j,range(n//i+1)) if n and i>1 else fact(n+p)//fact(n)*x**n
+A285824internal=lambda n,k,i,p: smp(lambda j: comb(n,*j*(i,),n-i*j)*A285824internal(n-i*j,k-j,i-1,p+j)//fact(j)**2,range(min(n//i,k)+1)) if k and n>=k and i>1 else int(k==n) and fact(n+p)//fact(n)
+#A285824internal(n,k,i,p)=A285824internal(n,k,i,0)*(k+p)!/k!
+A285824internalk0=lambda n,i,p: (n==0)*fact(p)
+A285824internalk1=lambda n,i,p: (n==1 or i>=n>0)*fact(p+1)
+A285824internalk2=lambda n,i,p: (n==2 or smp(lambda i:(i>n>>1)*2*comb(n,i)+(~n&1 and i==n>>1)*comb(2*i-1,i),range(i+1)))*fact(p+2)>>1
+A285824internalk3=lambda n,i,p: (A285824internalk3(n,i-1,p)+comb(n,i)*(n==2 or smp(lambda j:(j>n-i>>1)*2*comb(n-i,j)+(~n-i&1 and j==n-i>>1)*comb(2*j-1,j),range(i)))+comb(n,i,i)*(n-2*i==1 or i-1>=n-2*i>0)//4+comb(n,i,i,i)*(n==3*i)//36 if n>=3 and i>1 else n==3)*fact(p+3)//6
+A285824internalk3=lambda n,i,p: A285824internalk3(n,i-1,p)+comb(n,i)*((n-i==2 or smp(lambda j:(j>n-i>>1)*2*comb(n-i,j)+(~n-i&1 and j==n-i>>1)*comb(2*j-1,j),range(i)))*fact(p+3)>>1)+comb(n,i,i)*(n-2*i==1 or i-1>=n-2*i>0)*fact(p+3)//4+comb(n,i,i,i)*(n-3*i==0)*fact(p+3)//36 if n>=3 and i>1 else (3==n)*fact(n+p)//fact(n)
+A285824row=lambda n: A285824help(n,n,0)
+A285824=lambda n,k: A285824internal(n,k,n-k+1,0)
+#lambda n: int(bool(n)) #col 1
+A285917=lambda n: n and (1<<n)-(~n&1 and comb(n,n>>1)>>1)-2 #col 2 #lambda n: A285824internal(n,2,n-1,0)
+A285918=lambda n: A285824internalk3(n,n-2,0)
+A285918internal=lambda n,i,p=0: A285918internal(n,i-1)+comb(n,i)*A285824internal(n-i*j,k-j,i-1,p+j)//4+comb(n,i,i)*(n-2*i==1 or i-1>=n-2*i>0)*3//2+comb(n,i,i,i)*(n-3*i==0)//6 if n>=3 and i>1 else int(3==n)
+A285918=lambda n: A285918internal(n,n-2)
+
+
+A285824internalk3=lambda n,i,p: A285824internalk3(n,i-1,p)+comb(n,i)*A285824internal(n-i,2,i-1,p+1)+comb(n,i,i)*(n-2*i==1 or i-1>=n-2*i>0)*fact(p+3)//4+comb(n,i,i,i)*(n-3*i==0)*fact(p+3)//36 if n>=3 and i>1 else (3==n)*fact(n+p)//fact(n)

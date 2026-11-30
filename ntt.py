@@ -1,10 +1,11 @@
 from itertools import count
 from sympy import primefactors,isprime
-from dronery.common import copy,expumulate,starmap,lap,bitverse,exchange,compose,maph,smp,laph,modsum,prod
+from dronery.common import copy,expumulate,starmap,lap,bitverse,exchange,compose,maph,smp,laph,modsum,prod,revumerate
+from math import comb
 
 modmul=lambda c,m: lambda v: c*v%m
 
-trans=lambda v,r,m: lap(lambda i: modsum(m)(starmap(lambda j,val: val*pow(r,i*j,m),enumerate(v))),range(len(v))) if (l:=len(v))&l-1 else transpow2(v,r,m)
+trans=lambda v,r,m: transgen(v,r,m) if (l:=len(v))&l-1 else transpow2(v,r,m) #equivalent to lap(lambda i: modsum(m)(starmap(lambda j,val: val*pow(r,i*j,m),enumerate(v))),range(len(v)))
 
 invtrans=lambda v,r,m: lap(modmul(pow(len(v),-1,m),m),trans(v,pow(r,-1,m),m))
 
@@ -23,6 +24,7 @@ def transpow2(v,r,m):
     return v
 
 fixlen=lambda v,l,fillvalue=0: v[:l] if l<len(v) else (v if type(v)==tuple else (v:=list(v)))+([fillvalue] if type(v)==list else (fillvalue,))*(l-len(v))
+findRoot=lambda l,m: pow(next(filter(lambda i: all(map(lambda p: pow(i,(m-1)//p,m)!=1,primefactors(m-1))),range(1,m))),(m-1)//l,m)
 
 def convolve(v0,v1,l=None,pad=False,m=None):
     v0,v1=map(list,(v0,v1))
@@ -35,10 +37,10 @@ def convolve(v0,v1,l=None,pad=False,m=None):
         for m in count(prod(map(compose(maph(abs),max),(v0,v1)))*l<<1|1,l):
             if isprime(m): break
     v0,v1=map(laph(m.__rmod__),(v0,v1))
-    r=pow(next(filter(lambda i: all(map(lambda p: pow(i,(m-1)//p,m)!=1,primefactors(m-1))),range(1,m))),(m-1)//l,m)
+    r=findRoot(l,m)
     return lap(lambda n: (n+(m>>1))%m-(m>>1),invtrans(lap(lambda x,y: x*y%m,trans(v0,r,m),trans(v1,r,m)),r,m))
 
-transgen=lambda v,inv=False: lap(__mul__,pows:=lap(lambda i: exp(pow(i,2,2*l)*(-1)**inv*pi/l*1j),range(l:=len(v))),convolve(lap(__mul__,v,pows)+[0]*((m:=1<<l.bit_length()+1)-l),lap(conj,pows+[0]*(m+1-2*l)+pows[:0:-1]))[:l]) #Bluesteinulous
+transgen=lambda v,r,m: lap(lambda iv: iv[1]*pow(r,-comb(iv[0],2),m)%m,enumerate(convolve([v[0]]+[0]*(-(l:=len(v))+(n:=1<<(l-1).bit_length()+1))+[val*pow(r,-comb(i,2),m)%m for i,val in revumerate(v) if i],[pow(r,comb(i,2),m) for i in range(2*l-1)]+[0]*(n-2*l+1),n)[:l])) #Bluesteinulous
 
 if __name__=='__main__':
     from dronery import*

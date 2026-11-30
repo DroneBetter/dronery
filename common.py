@@ -112,6 +112,7 @@ transpose=lambda l: map(tilterh(rne(_transmissing)),zip_longest(*l,fillvalue=_tr
 transpose_longest=lambda l,fillvalue=0: map(taph(lambda x: fillvalue if x==None else x),zip_longest(*l))
 grouper=lambda i,n: zip(*(n*(iter(i),))) #what the heck
 revange=lambda a,b=None,c=1: range(a-c,-c,-c) if b==None else range(b-c,a-c,-c) #reversed range (very inelegant) #compose(range,reversed) #it will get its revange, just you wait
+revumerate=lambda l: zip(revange(len(l)),reversed(l))
 fracrange=lambda a,b=None,c=1: scan(lambda r,i: r+c,*((range(int(b-a)-1),a)  if b else (range(int(a)-1),0)))
 redumulate=scan=lambda f,l,i=None: accumulate(l,f,initial=i)
 
@@ -213,9 +214,24 @@ def invfact(n,ceil=False):
 multifact=lambda n,k: prod(range((n-1)%k+1,n+1,k))
 
 factoriactors=lambda n: shortduce(lambda n,k: (k-1,False) if n%k else (n//k,True),range(2,n),n) #greatest k such that k! divides n
-comb=choose=lambda n,*k: (lambda n,*k: (-1)**abs(sum(k:=k[:(i:=k.index(min(k)))]+k[i+1:]))*comb(sum(k)+~n,*k) if n<0 else int(all(map((0).__le__,k)) and fact(n)//prod(map(fact,k))))(n,*k,n-sum(k)) if type(n)==int and all(map(lambda i: type(i)==int,k)) else fact(n)/prod(map(fact,k))/fact(n-sum(k)) #sometimes the numerator is O(log(n)) times larger than the frac (ie. central binom coeffs); make this less slow for such cases
-A068555=lambda n,k: comb(2*k,k)*comb(n-k<<1,n-k)//comb(n,k)
 #choose=lambda n,k: comb(n,k) if n>=0 else (-1)**(-n-k)*comb(~k,~n) if k<0 else (-1)**k*comb(k+~n,k)
+
+def _choose(n,k: list):
+  remainder=n-sum(k)
+  k.append(remainder)
+  if any(i<0 for i in k): return 0
+  k.sort()
+  return prod(comb((n:=n-i)+i, i) for i in k[:-1])
+def choose(n,*k):
+  if type(n)==int and all(type(i)==int for i in k):
+    if n>=0: return _choose(n,list(k))
+    parts=[*k,n-sum(k)]
+    i=min(range(len(parts)), key=parts.__getitem__)
+    rest=parts[:i]+parts[i+1:]
+    return (-1)**abs(sum(rest))*_choose(~parts[i], rest)
+  return fact(n)/prod(map(fact,k))/fact(n-sum(k))
+
+A068555=lambda n,k: comb(2*k,k)*comb(n-k<<1,n-k)//comb(n,k)
 multichoose=lambda n,*k: comb(n+sum(k)-1,*k)
 
 falling=lambda n,k: prod(map(lambda i: n-i,range(k))) if type(n)==frac and type(k)==int else ((frac((-1)**-k*fact(k+~n),fact(~n)) if k<0 else n<0 and (-1)**k*perm(k+~n,k)) if n<k else (n>=0 and frac(fact(n),fact(n-k)) if k<0 else perm(n,k))) if all(map(lambda x: type(x) not in {float,complex},(n,k))) else (-1)**n*gamma(-n+k)/gamma(-n) if type(n)==int and n<0 else gamma(n+1)/gamma(n+1-k)
@@ -318,9 +334,9 @@ harmonic=harm=lambda n,o=1: frac(smp(lambda i: frac(1,i)**o,range(1,n+1))) #put 
 
 bij=lambda n,k: smp(lambda i: (-1)**i*cycle(n+1,n+1-i)*smp(lambda j: (-1)**(n-j)*comb(n,j)*subset(k-i+j,j),range(n+1)),range(n+1))
 bij=lambda n,k: smp(lambda i: comb(n,i)*smp(lambda j: (-1)**abs(j)*cycle(i+1,1+j)*lah(n-i,n-k-j),range(i-k,i+1)),range(n+1))
-bij=lambda n,k: smp(lambda j: (-1)**(n+k-j)*comb(n,j)*rcycle(j+1,n+1,n+1-k),range(n-k+1))
+bij=lambda n,k: smp(lambda j: (-1)**(n+k-j)*comb(n,j)*rcycle_int(j+1,n+1,n+1-k),range(n-k+1)) #equivalently, bij=lambda n,k: smp(lambda j: (-1)**(n+k-j)*comb(n,j)*rsubset_int(-j,k+~n,~n),range(n-k+1))
 bij=lambda n,k: smp(lambda j: (-1)**(j-k)*falling(n,j)*smp(lambda l: frac(comb(n-l,j-l),fact(l))*cycle(l,j-k),range(j-k,j+1)),range(k,n+1))
-A058349=lambda k: smp(lambda n: bij(n,k),range(k:=k-1,2*k+1)) #conjectural! (for now) #for miscellaneouscuriosityheads
+A058349=lambda k: smp(lambda n: bij(n,k),range(k:=k-1,2*k+1)) #for miscellaneouscuriosityheads #proven in https://math.stackexchange.com/q/5151939
 A058349=lambda k: smp(lambda i: smp(lambda d: comb(2*i,i+d)*d**(i+k-1)*(-1)**(k+~d),range(-i,i+1))//fact(i),range(k)) #not conjectural :-)
 A048174=lambda k: smp(lambda i: smp(lambda d: comb(2*i,i+d)*(d+1)**(i+k-1)*(-1)**(k+~d),range(-i,i+1))//fact(i),range(k)) #not conjectural :-)
 A392857=multA058349=lambda n,k: smp(lambda j: fact(2*j)//fact(j)*comb(n+j-1,k-1)*rsubset_int(-j,n-k,j),range(n-k+1))
@@ -353,25 +369,6 @@ from sympy.utilities.iterables import multiset_permutations,multiset_partitions 
 partmute=lambda K,P,p: (comb(len(p),*map(rgetitem(1),rle(p))) if K==2 else len(sap(lambda p: tuple(min(map(lambda i: p[i:]+p[:i],range(len(p))))),multiset_permutations(p))) if K else 1)*(prod(map(fact,p)) if P==2 else prod(map(lambda i: fact(i-1),p)) if P else 1)
 ordertitions=lambda G,K,P: lambda n,k: (smp(lambda p: partmute(K,P,tap(len,p)),(id if G==2 else saph(lambda p: min(map(lambda j: tuple(sorted(tap(compose(taph(lambda i: (i+j)%n),sorted,tuple),p))),range(n)))))(multiset_partitions(range(n),k))) if G else smp(lambda p: partmute(K,P,p),filter(lambda p: len(p)==k,accel_asc(n)))) if k else int(not n)
 
-A285824help=lambda n,i,p: smp(lambda j: comb(n,*j*(i,),n-i*j)//fact(j)**2*A285824help(n-i*j,i-1,p+j)*x**j,range(n//i+1)) if n and i>1 else fact(n+p)//fact(n)*x**n
-A285824internal=lambda n,k,i,p: smp(lambda j: comb(n,*j*(i,),n-i*j)*A285824internal(n-i*j,k-j,i-1,p+j)//fact(j)**2,range(min(n//i,k)+1)) if k and n>=k and i>1 else int(k==n) and fact(n+p)//fact(n)
-#A285824internal(n,k,i,p)=A285824internal(n,k,i,0)*(k+p)!/k!
-A285824internalk0=lambda n,i,p: (n==0)*fact(p)
-A285824internalk1=lambda n,i,p: (n==1 or i>=n>0)*fact(p+1)
-A285824internalk2=lambda n,i,p: (n==2 or smp(lambda i:(i>n>>1)*2*comb(n,i)+(~n&1 and i==n>>1)*comb(2*i-1,i),range(i+1)))*fact(p+2)>>1
-A285824internalk3=lambda n,i,p: (A285824internalk3(n,i-1,p)+comb(n,i)*(n==2 or smp(lambda j:(j>n-i>>1)*2*comb(n-i,j)+(~n-i&1 and j==n-i>>1)*comb(2*j-1,j),range(i)))+comb(n,i,i)*(n-2*i==1 or i-1>=n-2*i>0)//4+comb(n,i,i,i)*(n==3*i)//36 if n>=3 and i>1 else n==3)*fact(p+3)//6
-A285824internalk3=lambda n,i,p: A285824internalk3(n,i-1,p)+comb(n,i)*((n-i==2 or smp(lambda j:(j>n-i>>1)*2*comb(n-i,j)+(~n-i&1 and j==n-i>>1)*comb(2*j-1,j),range(i)))*fact(p+3)>>1)+comb(n,i,i)*(n-2*i==1 or i-1>=n-2*i>0)*fact(p+3)//4+comb(n,i,i,i)*(n-3*i==0)*fact(p+3)//36 if n>=3 and i>1 else (3==n)*fact(n+p)//fact(n)
-A285824row=lambda n: A285824help(n,n,0)
-A285824=lambda n,k: A285824internal(n,k,n-k+1,0)
-#lambda n: int(bool(n)) #col 1
-A285917=lambda n: n and (1<<n)-(~n&1 and comb(n,n>>1)>>1)-2 #col 2 #lambda n: A285824internal(n,2,n-1,0)
-A285918=lambda n: A285824internalk3(n,n-2,0)
-A285918internal=lambda n,i,p=0: A285918internal(n,i-1)+comb(n,i)*A285824internal(n-i*j,k-j,i-1,p+j)//4+comb(n,i,i)*(n-2*i==1 or i-1>=n-2*i>0)*3//2+comb(n,i,i,i)*(n-3*i==0)//6 if n>=3 and i>1 else int(3==n)
-A285918=lambda n: A285918internal(n,n-2)
-
-
-A285918=lambda n: A285824internalk3(n,n-2,0)
-A285824internalk3=lambda n,i,p: A285824internalk3(n,i-1,p)+comb(n,i)*A285824internal(n-i,2,i-1,p+1)+comb(n,i,i)*(n-2*i==1 or i-1>=n-2*i>0)*fact(p+3)//4+comb(n,i,i,i)*(n-3*i==0)*fact(p+3)//36 if n>=3 and i>1 else (3==n)*fact(n+p)//fact(n)
 
 
 #these things from https://web.archive.org/web/20170202003812/http://www.dms.umontreal.ca/~andrew/PDF/BinCoeff.pdf
@@ -380,7 +377,7 @@ chooseval=lambda n,k,p: (digsum(k,p)+digsum(n-k,p)-digsum(n,p))//(p-1) #val(p)(c
 chooseLastOnDig=lambda n,k,p: (-1)**chooseval(n,k,p)*modprod(p)(starmap(lambda n,k,r: fact(n)*pow(fact(k)*fact(r),-1,p),zip_longest(digits(n,p),digits(k,p),digits(n-k,p),fillvalue=0)))%p #comb(n,k)//p**chooseval(n,k,p)%p
 chooseLastqOnDigs=lambda n,k,p,q: (p==2<q or (-1)**XORsum(map(lambda i: n//p**(q-1)%p**i<k//p**(q-1)%p**i,range(1,ilog(n,p)+2-q))))*modprod(p**q)(starmap(lambda n,k,r: factxcept(n,p,q)*pow(factxcept(k,p,q)*factxcept(r,p,q),-1,p**q),zip_longest(digruns(n,p,q),digruns(k,p,q),digruns(n-k,p,q),fillvalue=0)))%p**q #comb(n,k)//p**chooseval(n,k,p)%p**q #e_{q-1} in paper's formula is actually (-1)**∑_{i=1..⌊logₚ(n)⌋+1-q}(⌊n/p⌋𐞥⁻¹%pⁱ<⌊k/p⌋𐞥⁻¹%pⁱ)
 
-subCarries=lambda x,y,c=0: sub(x^y,y:=(y&~x)<<1,c+y.bit_count()) if y else (x,c) #performs subtraction in binary, recording carries; subCarries(n,k)=val_2(comb(n,k))
+subCarries=lambda x,y,c=0: subCarries(x^y,y:=(y&~x)<<1,c+y.bit_count()) if y else (x,c) #performs subtraction in binary, recording carries; subCarries(n,k)=val_2(comb(n,k))
 
 euclid=lambda x,y: Y(lambda f: lambda x,y,xc,yc: f(y,x%y,yc,(xc[0]-(l:=x//y)*yc[0],xc[1]-l*yc[1])) if y else (x,*xc))(x,y,(1,0),(0,1))
 chinese=lambda m,c: int.__rmod__(pr:=prod(m:=tuple(m)),smp(lambda m,c: c*pow(p:=pr//m,-1,m)*p%pr,m,c)) #outputs x ∈ range(prod(m)) such that all(x%m[i]==c[i])
