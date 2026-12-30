@@ -29,7 +29,8 @@ class combsys: #combinatorial number systems (and adjacent conventions)
         s.len=multichoose(s.n,s.k)
         s.current=(0,)*k if curr==None else curr
     __len__=lambda s: None if s.n==None else s.len
-    getter=lambda s,i: Y(lambda f: lambda r,d,i: f(r+(s.n+~(n:=invchoose(d+1,i)-d),),d-1,i-multichoose(n,d+1)) if d else r+(s.n+~i,))((),s.k-1,s.len+~i) if s.rev else Y(lambda f: lambda r,d,i: f((n:=invchoose(d+1,i)-d,)+r,d-1,i-multichoose(n,d+1)) if d else (i,)+r)((),s.k-1,i)
+    #getter=lambda s,i: Y(lambda f: lambda r,d,i: f(r+(s.n+~(n:=invchoose(d+1,i)-d),),d-1,i-multichoose(n,d+1)) if d else r+(s.n+~i,))((),s.k-1,s.len+~i) if s.rev else Y(lambda f: lambda r,d,i: f((n:=invchoose(d+1,i)-d,)+r,d-1,i-multichoose(n,d+1)) if d else (i,)+r)((),s.k-1,i)
+    getter=lambda s,i: tuple(shortumulate(lambda z,_: ((z[0]-1,z[1]-multichoose(n:=invchoose(z[0]+1,z[1])-z[0],z[0]+1),s.n+~n if s.rev else n) if z[0]>0 else(0,z[1],s.n+~z[1] if s.rev else z[1]),True),range(s.k or 1),(s.k-1,s.len+~i if s.rev else i,0),g=lambda z:z[0][2]))
     __getitem__=lambda s,i: (expumulate(s.succ,(i.stop if s.n==None else len(s) if i.stop==None else min(i.stop,len(s)))+~(i.start or 0))(s.getter(i.start or 0)) if i.stop>(i.start or 0) else ()) if type(i)==slice else s.getter(i)
     index=lambda s,o: (lambda i: s.len+~i if s.rev else i)(srmp(lambda d,i: multichoose(s.n+~i if s.rev else i,s.k-d if s.rev else d+1),enumerate(o)))
     succ=lambda s,o: Y(lambda f: lambda d:

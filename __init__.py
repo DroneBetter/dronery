@@ -20,17 +20,22 @@ Var=lambda t: frac((p:=polynomial(t)).diff().diff()(1),sum(t))-falling(frac(p.di
 
 def continuedsqrt(n): #continued fraction
     s=isqrt(n)
-    if n==s**2: return(([s],[]))
+    if s**2==n: return ([s],[])
     t=[]
-    P=[0]
-    Q=[1]
+    P,Q=0,1
+    seen={(P,Q):0}
     while True:
-        t.append((s+P[-1])//Q[-1])
-        P.append(t[-1]*Q[-1]-P[-1])
-        Q.append((n-P[-1]**2)//Q[-1])
-        for i in range(len(P)-1):
-            if (P[i],Q[i])==(P[-1],Q[-1]): return (t[:i],t[i:]) #period len(t)-i
-continued=lambda n,l,threshold=1<<10: shortduce(lambda r,i: (r[:-1]+(int(r[-1]),(m:=r[-1]%1) and 1/m),m and (not threshold or r[-1]<threshold)),range(l),(n,))[:-1]
+        t.append((s+P)//Q)
+        P=t[-1]*Q-P
+        Q=(n-P**2)//Q
+        state=P,Q
+        if state in seen:
+            i=seen[state]
+            return t[:i],t[i:]
+        seen[state]=len(t) #period len(t)-i
+#continued=lambda n,l,threshold=1<<10: shortduce(lambda r,i: (r[:-1]+(int(r[-1]),(m:=r[-1]%1) and 1/m),m and (not threshold or r[-1]<threshold)),range(l),(n,))[:-1] #this has quadratic overhead from the tuple-joining
+continued=lambda n,l,threshold=1<<10: tuple(shortumulate(lambda s,_: ((int(s[1]),(m:=s[1]%1) and 1/m),bool(m and (not threshold or s[1]<threshold))),range(l),(None,n),b=lambda s: None,g=lambda t: t and t[0][0]))
+
 uncontinued=lambda n,l=-1: (lambda n: n and 1/n)(reduce(lambda r,i: (r or i) and 1/(i+r),n[::-1],frac(0)))
 
 surprisal=lambda p: -(1-p)*log(1-p,2)-p*log(p,2)
@@ -77,7 +82,8 @@ is_ngonal=lambda n,k: int(k-1==((((isqrt(n**2+8*(n-2)*(k-1))-2)//(n-2)-1|1)*(n-2
 
 
 #tap(lambda n: (sqrt(2*((2*(c:=cbrt(sqrt(25*(243*n+2)**2-343)+1215*n+10))-5)**2/3+1)/c+25)+5)/2,range(6,16))
-A318928=lambda n: Y(lambda f: lambda s: 1+(len(s)>1 and f(tuple(map(lambda n: len(tuple(n[1])),groupby(s))))))(Y(lambda g: lambda n: (l:=val2(n+(n&1)),)+g(n>>l) if n else ())(n))
+#A318928=lambda n: Y(lambda f: lambda s: 1+(len(s)>1 and f(tap(lambda n: len(tuple(n[1])),groupby(s)))))(Y(lambda g: lambda n: (l:=val2(n+(n&1)),)+g(n>>l) if n else ())(n))
+A318928=lambda n: Y(lambda f: lambda s: 1+(len(s)>1 and f(tap(lambda n: len(tuple(n[1])),groupby(s)))))(tuple(shortumulate(lambda s: ((l:=val2(s[1]+(s[1]&1)),s[1]>>l),bool(s[1]>>l)),i=(0,n),b=lambda s:None,g=lambda t:t and t[0][0]))) if n else 1
 A319412=lambda n: int(n==1) or max(map(A318928,range(1<<n-1,1<<n)))
 #print(tap(A319412,range(1,16)));exit()
 #print(tap(A318928,range(3)));exit()
@@ -176,8 +182,17 @@ def sqrtmod(n,p): #Tonelli-Shanks
         s=i
     return r
 
-period=lambda t: Y(lambda f: lambda n: n if all(tap(lambda i: all(map(__eq__,t[:n],t[i*n:(i+1)*n])),range(1,len(t)//n))) else f(n+1))(1)
-
+#period=lambda t: Y(lambda f: lambda n: n if all(tap(lambda i: all(map(__eq__,t[:n],t[i*n:(i+1)*n])),range(1,0--len(t)//n))) else f(n+1))(1)
+def period(t): #this is basically a Knuth-Morris-Pratt wrapped up inside a less general-purpose function
+    n=len(t)
+    if not n: return 1
+    pi=[0]*n
+    for i in range(1,n):
+        j=pi[i-1]
+        while j and t[i]!=t[j]: j=pi[j-1]
+        if t[i]==t[j]: j+=1
+        pi[i]=j
+    return n-pi[-1]
 
 
 class coordinate:

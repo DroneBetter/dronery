@@ -16,17 +16,17 @@ def ogfDenom(l,p=None): #known as the Berlekamp-Massey algorithm
     lf,ld=0,0
     lenc=0
     for i,li in enumerate(l):
-        t=mopt(dot(cur,l[i-1::-1]))
-        if not mopt(t-li): continue
+        t=mopt(smp(lambda j: cur[j]*l[i+~j],range(min(i,len(cur))))-li)
+        if not mopt(t): continue
         if not lenc:
             lenc=max(lenc,i+1)
             lf=i
-            ld=mopt((t-li))
+            ld=mopt(t)
             continue
-        k=mopt((t-li)*(pow(ld,-1,p) if p else frac(1,ld)))
+        k=mopt((t)*(pow(ld,-1,p) if p else frac(1,ld)))
         c=polynomial(map(mopt,(k*(1-x*ls)<<i+~lf)+cur))
         if i-lf+len(ls)>=lenc:
-            ls,lf,ld = cur,i,mopt(t-li)
+            ls,lf,ld = cur,i,mopt(t)
             lenc+=1
         cur=c
     return lap(mopt,fixlen(list(cur),lenc)) #stored as list instead of polynomial; this way it keeps trailing 0s that tell you how long the num should be
@@ -116,7 +116,7 @@ class polyfrac: #for representing rational functions as ordinary generating func
     __len__=lambda f: len(f.expanded)
     __getitem__cachefully=lambda f,n: (f.expanded[n] if n<len(f.expanded) else Y(lambda g: lambda _: f.expanded[n] if n<len(f) else g(next(f)))(None))
     __getitem__=lambda f,n: tap(f.__getitem__cachefully,range(n.start or 0,n.stop,n.step or 1)) if type(n)==slice else f.__getitem__cachefully(n) if f.cache else nthTerm(-f.b[1:],f.a,n)
-    __add__=lambda a,b: (lambda b: (lambda l: polyfrac((a.num*l/a.den+b.num*l/b.den),l))(a.den.lcm(b.den)))(polyfrac(b))
+    __add__=lambda a,b: polyfrac((a.num*(l:=a.den.lcm((b:=polyfrac(b)).den))/a.den+b.num*l/b.den),l)
     __mul__=lambda f,n: polyfrac(*((f.num*n,f.den) if type(n)==polynomial else (f.num*n.num,f.den*n.den) if type(n)==polyfrac else (tap(n.__mul__,f.num),f.den)))
     __rmul__=lambda f,n: f*n
     matrix=lambda f: (f.a+(len(f.b)-len(f.a))*(0,),(f.b,)+tap(lambda i: i*(0,)+(1,)+(len(f.b)+~i)*(0,),range(len(f.b)-1))) #companion matrix; allows matpow

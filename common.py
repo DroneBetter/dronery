@@ -61,12 +61,34 @@ def shortduce(f,l=None,i=None,o=None,b=None): #second element of reduce-carried 
     if l==None:
         while True:
             if i[1]: i=f(i[0])
-            else: return(i[0] if b==None else b(i[0]))
+            else: return i[0] if b==None else b(i[0])
     else:
         for j in l:
             if i[1]: i=f(i[0],j)
-            else: return(i[0] if b==None else b(i[0]))
-    return((lambda f,i: i if f==None else f(i))(o if i[1] else b,i[0]))
+            else: return i[0] if b==None else b(i[0])
+    return (lambda f,i: i if f==None else f(i))(o if i[1] else b,i[0])
+def shortumulate(f,l=None,i=None,o=None,b=None,g=lambda i:i):
+    out=[]
+    if i==None: i=next(l)
+    i=(i,True)
+    if l==None:
+        while True:
+            if i[1]: out.append(g(i:=f(i[0])))
+            else:
+                if b==None: out.append(g(i[0]))
+                elif (z:=b(i[0])) is not None: out.append(g(z))
+                return out
+    else:
+        for j in l:
+            if i[1]: out.append(g(i:=f(i[0],j)))
+            else:
+                if b==None: out.append(g(i[0]))
+                elif (z:=b(i[0])) is not None: out.append(g(z))
+                return out
+    if o: out.append(g(o(i[0])))
+    return out
+
+
 rany=lambda l: next(filter(id,l),0) #any but reducier (however faster than reduce(__or__) (by being able to terminate on infinite sequences))
 loduct=(lambda *i,repeat=1: map(lambda t: t[::-1],product(*i[::-1],repeat=repeat))) #little-endian
 from math import factorial,gamma,comb,exp
@@ -162,11 +184,15 @@ denest=lambda t: Y(lambda f: lambda t: tuple(chap(f,t)) if isinstance(t,Iterable
 #product=(lambda *args,repeat=1: reduce(lambda result,pool: (x+(y,) for x in result for y in pool),lap(tuple,args)*repeat,((),))) #itertools' definition
 decompose=lambda n,l=None: map(lambda i: n>>i&1,range(n.bit_length() if l==None else l)) if type(n)==int else chain(*n) #not sure whether to do this or
 #lambda n: funcxp(lambda t: (lambda t,m,d: (t+(m,),d))(t[0],*moddiv(t[1],2)),n.bit_length())(((),n))[0] #not related to compose
-digits=lambda n,b,l=None: Y(lambda f: lambda t,n: t if (not n if l==None else len(t)==l) else f(t+(n%b,),n//b))((),n)
-digruns=lambda n,b,r,l=None: Y(lambda f: lambda t,n: t if (not n if l==None else len(t)==l) else f(t+(n%b**r,),n//b))((),n) #runs of length r, ie. digruns(0b1011,2,2)=(0b11,0b01,0b10,0b01)
+#digits=lambda n,b,l=None: Y(lambda f: lambda t,n: t if (not n if l==None else len(t)==l) else f(t+(n%b,),n//b))((),n)
+digits=lambda n,b,l=None: tuple(shortumulate(lambda s,*_: ((s[1]%b,q:=s[1]//b),bool(q) if l==None else True),range(l) if l!=None else None,(0,n),b=lambda s:None,g=lambda t:t and t[0][0])) if n or l else ()
+#digwinds=lambda n,b,r,l=None: Y(lambda f: lambda t,n: t if (not n if l==None else len(t)==l) else f(t+(n%b**r,),n//b))((),n) #windows of length r, ie. digwinds(0b1011,2,2)=(0b11,0b01,0b10,0b01)
+digwinds=lambda n,b,r,l=None: tuple(shortumulate(lambda s,*_: ((s[1]%s[2],q:=s[1]//b,s[2]),bool(q) if l==None else True),range(l) if l!=None else None,(0,n,b**r),b=lambda s:None,g=lambda t:t and t[0][0])) if n or l else ()
 digsum=lambda n,b: n.bit_count() if b==2 else n-(b-1)*smp(lambda i: n//b**i,range(1,ilog(n,b)+1))
 redigits=lambda l,b: srmp(lambda i,d: d*b**i,enumerate(l))
-bitinds=ones=Y(lambda f: lambda n: ((b:=n&-n).bit_length()-1,)+f(n&~b) if n else ())
+#bitinds=ones=Y(lambda f: lambda n: ((b:=n&-n).bit_length()-1,)+f(n&~b) if n else ())
+bitinds=ones=lambda n: tuple(shortumulate(lambda s: (((k:=s[1]&-s[1]).bit_length()-1,q:=s[1]&~k),bool(q)),i=(0,n),b=lambda s: None,g=lambda t: t and t[0][0])) if n else ()
+
 recompose=lambda l: reduce(int.__or__,(k<<j for j,k in enumerate(l)),0)
 mapdec=(lambda dims: expumulate(lambda l: (lambda i: (0,)*i+(1,)+l[i+1:])(l.index(0)),~(~0<<dims))((0,)*dims)) #map decompose, equivalent to (lambda dims: map(lambda n: decompose(n,dims),range(1<<dims)))
 
@@ -372,10 +398,13 @@ ordertitions=lambda G,K,P: lambda n,k: (smp(lambda p: partmute(K,P,tap(len,p)),(
 
 
 #these things from https://web.archive.org/web/20170202003812/http://www.dms.umontreal.ca/~andrew/PDF/BinCoeff.pdf
-choosemodp=lambda n,k,p: modprod(p)(starmap(comb,zip_longest(digits(n,p),digits(k,p),fillvalue=0))) #Lucas's theorem
-chooseval=lambda n,k,p: (digsum(k,p)+digsum(n-k,p)-digsum(n,p))//(p-1) #val(p)(comb(n,k))
-chooseLastOnDig=lambda n,k,p: (-1)**chooseval(n,k,p)*modprod(p)(starmap(lambda n,k,r: fact(n)*pow(fact(k)*fact(r),-1,p),zip_longest(digits(n,p),digits(k,p),digits(n-k,p),fillvalue=0)))%p #comb(n,k)//p**chooseval(n,k,p)%p
-chooseLastqOnDigs=lambda n,k,p,q: (p==2<q or (-1)**XORsum(map(lambda i: n//p**(q-1)%p**i<k//p**(q-1)%p**i,range(1,ilog(n,p)+2-q))))*modprod(p**q)(starmap(lambda n,k,r: factxcept(n,p,q)*pow(factxcept(k,p,q)*factxcept(r,p,q),-1,p**q),zip_longest(digruns(n,p,q),digruns(k,p,q),digruns(n-k,p,q),fillvalue=0)))%p**q #comb(n,k)//p**chooseval(n,k,p)%p**q #e_{q-1} in paper's formula is actually (-1)**∑_{i=1..⌊logₚ(n)⌋+1-q}(⌊n/p⌋𐞥⁻¹%pⁱ<⌊k/p⌋𐞥⁻¹%pⁱ)
+combmodp=choosemodp=lambda n,k,p: modprod(p)(starmap(comb,zip_longest(digits(n,p),digits(k,p),fillvalue=0))) #Lucas's theorem
+combval=chooseval=lambda n,k,p: (digsum(k,p)+digsum(n-k,p)-digsum(n,p))//(p-1) #val(p)(comb(n,k))
+
+#combLastOnDig=chooseLastOnDig=lambda n,k,p: (-1)**chooseval(n,k,p)*modprod(p)(starmap(lambda n,k,r: fact(n)*pow(fact(k)*fact(r),-1,p),zip_longest(digits(n,p),digits(k,p),digits(n-k,p),fillvalue=0)))%p #comb(n,k)//p**chooseval(n,k,p)%p
+combLastOnDig=chooseLastOnDig=lambda n,k,p: (-1)**chooseval(n,k,p)*modprod(p)(starmap(lambda n,k,r: fact(n)*pow(fact(k)*fact(r),-1,p),zip_longest(digits(n,p),digits(k,p),digits(n-k,p),fillvalue=0)))%p #comb(n,k)//p**chooseval(n,k,p)%p
+#combLastqOnDigs=chooseLastqOnDigs=lambda n,k,p,q: (p==2<q or (-1)**XORsum(map(lambda i: n//p**(q-1)%p**i<k//p**(q-1)%p**i,range(1,ilog(n,p)+2-q))))*modprod(p**q)(starmap(lambda n,k,r: factxcept(n,p,q)*pow(factxcept(k,p,q)*factxcept(r,p,q),-1,p**q),zip_longest(digruns(n,p,q),digruns(k,p,q),digruns(n-k,p,q),fillvalue=0)))%p**q #comb(n,k)//p**chooseval(n,k,p)%p**q #e_{q-1} in paper's formula is actually (-1)**∑_{i=1..⌊logₚ(n)⌋+1-q}(⌊n/p⌋𐞥⁻¹%pⁱ<⌊k/p⌋𐞥⁻¹%pⁱ)
+combLastqOnDigs=chooseLastqOnDigs=lambda n,k,p,q: 0 if q==0 else (lambda m,d: (lambda ix: (lambda f: (1 if p==2 and q>=3 else (-1)**reduce(lambda s,_: (s[0]*p,s[1]^(n%s[0]<k%s[0])),range(max(0,ilog(n,p)-q+1)),(m,0))[1])*modprod(m)(starmap(lambda a,b,c: f[ix(a)]*pow(f[ix(b)]*f[ix(c)],-1,m),d))%m)((1,)+tuple(shortumulate(lambda f,j: (f*(j+1+j//(p-1))%m,True),range(max((ix(x) for row in d for x in row),default=0)),1,g=lambda t: t[0]))))(lambda x: (x+1)*(p-1)//p))(p**q,tuple(zip_longest(digwinds(n,p,q),digwinds(k,p,q),digwinds(n-k,p,q),fillvalue=0)))
 
 subCarries=lambda x,y,c=0: subCarries(x^y,y:=(y&~x)<<1,c+y.bit_count()) if y else (x,c) #performs subtraction in binary, recording carries; subCarries(n,k)=val_2(comb(n,k))
 

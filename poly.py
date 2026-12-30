@@ -7,13 +7,14 @@ from collections.abc import Callable
 
 def shed(f,l,i): #like a snake, not a garden building
   if type(l)==list:
+    l.reverse()
     while l:
-      (y,i)=f(i,l.pop(0))
-      yield(y)
+      (y,i)=f(i,l.pop())
+      yield y
   else:
     for j in l:
       (y,i)=f(i,j)
-      yield(y)
+      yield y
 antidiagonal=lambda x,y,d,valx=0,valy=0: (max(d+1-y,0),min(d+1-0,x))#(max(d+1-y,valx),min(d+1-valy,x)) #d being index
 
 def trim(*a): #a little bit off the top (only the leading zeros)
@@ -124,7 +125,7 @@ class polynomial:
         p.internal=tuple(charpoly(l[0])) if type(l[0])==mat else tuple(reduce(polynomial.__mul__,l[0])) if type(l[0])=='polyprod' else sum(starmap(lambda i,c: c*chooseby(i),enumerate(l[0]))) if type(l[0])==polychoose else l[0].internal if type(l[0])==polynomial else (lambda t: t[:len(t)-next(filter(t[::-1].__getitem__,range(len(t))))] if any(t) else (0,))(tuple(l[0]) if len(l)==1 and isinstance(l[0],Iterable) else tuple(l)) #do not add  (too many problems)
     valx=lambda p: next(filter(p.__getitem__,range(len(p))),0)
     __iter__=lambda p: iter(p.internal)
-    __call__=lambda p,x: reduce(lambda r,c: (r[0]*x,r[1]+c*r[0]),p,(idmat(l:=len(x)),mat(((0,)*l,)*l)))[1] if type(x)==mat else sum(starmap(lambda i,c: c*x**i,enumerate(p)))
+    __call__=lambda p,x: reduce(lambda r,c: (r[0]*x,r[1]+c*r[0]),p,(idmat(l:=len(x)),mat(((0,)*l,)*l)))[1] if type(x)==mat else reduce(lambda r,c: r*x+c,reversed(p),0)
     __repr__=lambda p,sups=True,x='x',frac=True: (lambda de,t: '('*(t!=1!=de)+(''.join(starmap(lambda i,c: (lambda n,d: bool(n)*(('-' if type(n)!=polynomial and sgn(n)==-1 else '+'*any(p[:i]))+('('+str(n)+')' if type(n)==polynomial else str(abs(n))*(abs(n)!=1 or not i))+'*'*(i and (type(n)==polynomial or abs(n)!=1))+(x+sup(i,sups)*(i>1))*bool(i)+(d!=1)*('/'+str(d))))(*((c,1) if type(c)==polynomial else (int(de*c),1) if frac else (c.numerator,c.denominator) if type(c)==Fraction else (c,1))),enumerate(p))) if t else '0')+(')'*(t!=1)+'/'*(1+(0 and not gcd(p)%1))+str(de))*(1!=de))(denom(p) if frac else 1,smp(bool,p))
     __len__=lambda p: len(p.internal)
     deg=lambda p: len(p)-1
@@ -192,7 +193,8 @@ class polychoose:
                 #matmul((l[0],),tuple(redumulate(lambda r,i: tap(int.__mul__,(1+x)*r,range(i+1))+(0,)*(d-i),range(1,(d:=deg(l[0]))+1),(1,)+(0,)*d)))[0] if type(l[0])==polynomial else #matrix is inverse(tap(lambda r: tuple(r)+(0,)*(len(p)-len(r)),redumulate(lambda r,i: r*(x-i)/(i+1),range(deg(p)),x/x)))
                 l[0].internal if type(l[0])==polychoose else (lambda t: t[:len(t)-next(filter(t[::-1].__getitem__,range(len(t))))] if any(t) else (0,))(tuple(l[0]) if len(l)==1 and isinstance(l[0],Iterable) else tuple(l)))
   __iter__=lambda p: iter(p.internal)
-  __call__=lambda p,x: sum(starmap(lambda i,c: c*choose(x,i),enumerate(p)))
+  #__call__=lambda p,x: sum(starmap(lambda i,c: c*choose(x,i),enumerate(p)))
+  __call__=lambda p,x: reduce(lambda s,i: (s[0]+(b:=nicediv(s[1]*(x-i+1),i))*p[i],b),range(1,len(p)),(p[0] if len(p) else 0,1))[0] #you see choose(x,i) = choose(x,i-1)*(x-i+1)/i
   __repr__=lambda p,sups=True,x='x',frac=True: (lambda de,t: '('*(t!=1!=de)+(''.join(starmap(lambda i,c: (lambda n,d: bool(n)*(('-' if sgn(n)==-1 else '+'*any(p[:i]))+str(abs(n))*(abs(n)!=1)+'*'*(abs(n)!=1)+'c('+x+','+str(i)+')'+(d!=1)*('/'+str(d))))(*((int(de*c),1) if frac else (c.numerator,c.denominator) if type(c)==frac else (c,1))),enumerate(p))) if t else '0')+(')'*(t!=1)+'/'*(1+(0 and not gcd(p)%1))+str(de))*(1!=de))(denom(p) if frac else 1,smp(bool,p))
   __bool__=lambda p: p!=0
   __len__=lambda p: len(p.internal)

@@ -150,10 +150,13 @@ def randPerm(n,k=None): #from East Side, West Side; can sample from cycle number
   if k==None: return(nicerm(factoradic(randrange(fact(n)))))
   if n==1: return [0] if k==1 else []
   if randrange(cycle(n,k))<cycle(n-1,k-1):
-    return randPerm(n-1,k-1)+[n-1]
+    west=randPerm(n-1,k-1)
+    west.append(n-1)
+    return west
   else:
     rn=randrange(n-1)
-    west=randPerm(n-1,k)+[n-1]
+    west=randPerm(n-1,k)
+    west.append(n-1)
     exchange(west,rn,-1)
     return west
 def permInd(p,n,k): #among the set of permutations with k cycles specifically
@@ -323,8 +326,8 @@ class permutations_int:
 
 class permutations:
     def __init__(s,N,curr=None,nice=False):
-        s.N=N
-        s.n=len(N)
+        s.N=range(N) if type(N)==int else N
+        s.n=N if type(N)==int else len(N)
         s.len=fact(s.n)
         s.internal=permutations_int(s.n,None if curr==None else give(curr),nice)
     give=lambda s,i: tap(s.N.index,i)
@@ -335,7 +338,16 @@ class permutations:
     __iter__=lambda s: map(s.take,s.internal[:len(s)])
 
 #fromCycles=lambda c: permutation(reduce(lambda r,i: r+(lambda t: t and (t[-1],)+t[:-1])(tuple(range(l:=r[-1]+1 if r else 0,l+i))),c,())) #for representatives
-fromCycles=lambda c: fromCycles(*c) if isinstance(c[0][0],Iterable) else reduce(lambda p,c: reduce(lambda p,i: p[:i[0]]+(i[1],)+p[i[0]+1:],zip(c,chain(c[1:],(c[0],))),p),c,tuple(range(smp(len,c))))
+#fromCycles=lambda c: fromCycles(*c) if isinstance(c[0][0],Iterable) else reduce(lambda p,c: reduce(lambda p,i: p[:i[0]]+(i[1],)+p[i[0]+1:],zip(c,chain(c[1:],(c[0],))),p),c,tuple(range(smp(len,c))))
+def fromCycles(c):
+    if isinstance(c[0][0],Iterable): return fromCycles(*c)
+    p=list(range(smp(len,c)))
+    for cycle in c:
+        m=len(cycle)
+        first=cycle[0]
+        for j,i in enumerate(cycle):
+            p[i]=cycle[j+1] if j+1<m else first
+    return tuple(p)
 
 def floorctorial(n,i=False): #floorctorial(n)=fact(invfact(n))
   k=1;a=1
